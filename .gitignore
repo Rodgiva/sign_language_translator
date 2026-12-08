@@ -12,6 +12,11 @@ features_*/
 # MediaPipe task bundles: 21 MB, download links in the README
 landmarks/
 
+# Trained checkpoints: 104 MB total, too slow to push over HTTP.
+# Published as GitHub Release assets instead, see the README.
+models/*.pt
+!models/.gitkeep
+
 # Evaluation artefacts. The folder itself is kept, since eval_test.py
 # writes into it and np.save does not create missing directories.
 confusions/*
