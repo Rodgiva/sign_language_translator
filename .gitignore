@@ -1,0 +1,24 @@
+# Virtual environment
+.venv/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Extracted features: tens of gigabytes, derived from the dataset.
+# Regenerate with: python video_extracter.py <split> <vocab_size>
+features_*/
+
+# MediaPipe task bundles: 21 MB, download links in the README
+landmarks/
+
+# Evaluation artefacts. The folder itself is kept, since eval_test.py
+# writes into it and np.save does not create missing directories.
+confusions/*
+!confusions/.gitkeep
+
+# Editors and notebooks
+.ipynb_checkpoints/
+.vscode/
+.idea/
+*.log
