@@ -59,20 +59,55 @@ identified next step.
 
 ## Install
 
-Python 3.12. Torch must be installed **first and separately**, or pip resolves a
-CPU-only build from PyPI:
+Python 3.12.
+
+> **`requirements.txt` is a reference snapshot, not an installer.** It records
+> the exact environment this project was developed and measured in, down to
+> `torch==2.14.1+cu130` — a CUDA 13.0 build that does not exist on PyPI and is
+> tied to one specific driver version. `pip install -r requirements.txt` will
+> fail on any machine, including an identical one. Read it to know what was
+> used; install with the steps below.
+
+Install torch **first and on its own**. Which command depends on your hardware,
+so pick the matching line from the selector at
+[pytorch.org/get-started/locally](https://pytorch.org/get-started/locally/) —
+the index URL encodes the CUDA version, `cu130` here, and you need the one that
+matches your driver:
 
 ```bash
+# NVIDIA GPU — replace cu130 with the version the selector gives you
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu130
+
+# No NVIDIA GPU: Intel or AMD graphics, Apple Silicon, a server, a CI runner
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+```
+
+Then everything else:
+
+```bash
 pip install mediapipe opencv-python numpy scikit-learn tqdm tensorboard gradio ipykernel
 ```
 
-Never add `--extra-index-url` to the torch command. Install torch before
-mediapipe, which caps pillow at 12.3.0.
+Two traps worth knowing:
 
-> `requirements.txt` is a frozen snapshot of the development environment. It
-> pins `torch==2.14.1+cu130`, a build that does not exist on PyPI, so
-> `pip install -r requirements.txt` will fail. Use the two commands above.
+- **Never add `--extra-index-url` to the torch command.** pip will find a
+  CPU-only build on PyPI, consider it a valid candidate, and silently install it
+  instead of the CUDA one. You end up with a working import and no GPU.
+- **Install torch before mediapipe.** mediapipe caps pillow at 12.3.0, and
+  resolving that constraint after torch is already pinned can downgrade it.
+
+### Do you need a GPU?
+
+| | GPU required |
+|---|---|
+| Webcam demo (`sign_reader.py`) | no — the classifier is 3.3 M parameters and the three MediaPipe detectors run on CPU anyway |
+| Test evaluation (`eval_test.py`) | no, a few minutes on CPU |
+| Training (`train.py`) | in practice yes — a few minutes per epoch on GPU against hours on CPU |
+| Feature extraction (`video_extracter.py`) | no — CPU-bound, 8 worker processes |
+
+Every script selects the device with
+`torch.device("cuda" if torch.cuda.is_available() else "cpu")`, so a CPU-only
+install runs the demo without any change.
 
 ### MediaPipe models
 
@@ -110,13 +145,32 @@ extra configuration to load any of them.
 ### Language model
 
 The generative stage talks to a local [Ollama](https://ollama.com) server over
-HTTP. No API key, no data leaving the machine.
+HTTP. No API key, no account, no data leaving the machine.
 
 ```bash
 ollama pull qwen3.5:4b
 ollama list                                    # starts the server if it is down
-ollama run qwen3.5:4b "say hi" --think=false   # loads the model into VRAM
+ollama run qwen3.5:4b "say hi" --think=false   # loads the model into memory
 ```
+
+`qwen3.5:4b` needs about 3.3 GB and is the default. Pick another size to match
+your machine and set it in `sign_lang/llm.py`:
+
+```python
+MODEL = "qwen3.5:4b"            # ~3.3 GB — default, the one measured here
+HOST = "http://localhost:11434"
+```
+
+Smaller models degrade noticeably on this task: it asks the model to pick one
+candidate per sign, discard the alternatives, and write fluent English, and that
+combination is already at the limit of a 4B model (see Known limitations).
+Larger ones are worth trying. Ollama falls back to CPU when there is not enough
+VRAM, which works but adds several seconds per sentence.
+
+If the demo prints `[llm unavailable: ... 10061 ...]`, the server is simply not
+running — `ollama list` starts it. The model unloads from memory after a few
+idle minutes, so run the `ollama run` warm-up line just before a live demo or
+the first sentence will wait for the load.
 
 ---
 
